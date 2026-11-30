@@ -2,28 +2,42 @@ name: Unit Tests
 
 on:
   push: {}
+  pull_request: {}
 
 jobs:
   phpunit:
-    strategy:
-      matrix:
-        php-version: [8.0, 8.1, 8.2]
-
+    name: PHP ${{ matrix.php-version }} / ${{ matrix.dependency-versions }}
     runs-on: ubuntu-latest
-    continue-on-error: false 
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.3', '8.4']
+        dependency-versions: ['highest', 'lowest']
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup PHP ${{ matrix.php-version }}
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
           coverage: none
+          tools: composer:v2
 
       - name: Install dependencies
-        run: composer install
+        uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: ${{ matrix.dependency-versions }}
 
-      - name: Run Unit tests
-        run: ./vendor/bin/phpunit --testsuite test-unit
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Check formatting
+        run: composer format -- --test
+
+      - name: Run PHPStan
+        run: composer analyse
+
+      - name: Run unit tests
+        run: composer test
